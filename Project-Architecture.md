@@ -111,9 +111,35 @@ flowchart TD
 
 ---
 
-# Component Responsibilities
+## Component Responsibilities
 
-## OrcidSearchClient (Client Layer)
+### OrcidSearchClient (Client Layer)
+
+The `OrcidSearchClient` is responsible for all direct interaction with the ORCID Public API. It encapsulates the construction and execution of HTTP requests and abstracts API communication from the rest of the system. The client constructs properly formatted queries targeting the `expanded-search` endpoint and the individual profile endpoint, depending on the execution context. It manages pagination in order to retrieve complete result sets within API constraints and incorporates rate limiting logic to comply with ORCID's usage policies. Furthermore, the client is aware of the 10,000-result limitation imposed by the API and communicates result counts to the logic layer so that appropriate partitioning decisions can be made. By isolating API communication within a dedicated component, the system ensures that external dependencies are cleanly separated from the main logic.
+
+---
+
+### Orchestrator (Logic Layer)
+
+The `Orchestrator` coordinates the institutional search process and governs the execution strategy for large-scale profile retrieval. Its primary responsibility is to determine how search queries should be structured and executed in order to comply with ORCID’s result limitations. When a query exceeds the 10,000-result cap, the orchestrator delegates subdivision to the partitioning mechanism and recursively processes smaller segments. In this manner, it decomposes a potentially unbounded institutional query into safe and manageable units. The orchestrator also coordinates the interaction between the client layer and the storage layer, ensuring that retrieved ORCID identifiers and associated metadata are persisted appropriately. It serves as the central decision-making component in the profile harvesting workflow.
+
+---
+
+### QueryPartition (Logic Layer Helper)
+
+The `QueryPartition` component supports the search process by implementing a deterministic partitioning strategy based on alphabetical ranges of researcher family names. Given that the ORCID Public API truncates results beyond 10,000 entries per query, this class enables systematic subdivision of large search spaces. Partitioning is performed recursively, generating narrower alphabetical segments until the result count falls within acceptable bounds. The use of alphabetical segmentation ensures reproducibility and complete coverage of the institutional search domain. This component functions as a helper to the orchestrator, providing the algorithmic mechanism necessary to overcome API-imposed search constraints.
+
+---
+
+### WorkHarvester (Logic Layer)
+
+The `WorkHarvester` is responsible for retrieving scholarly works associated with previously stored ORCID profiles. It iterates over researcher identifiers stored in the database and issues API requests to obtain detailed work information for each profile. The component ensures that only profiles not yet processed are selected, thereby enabling the system to resume execution without duplicating effort. Retrieved work data is structured and forwarded to the storage layer for persistence. The `WorkHarvester` thus implements the second phase of the data pipeline, transforming stored researcher identifiers into complete scholarly output records.
+
+---
+
+### Storage Layer
+
+The storage layer encapsulates all interactions with the MongoDB Atlas database and is responsible for persistent data management. It provides an abstraction over database operations, preventing higher-level components from directly interacting with the database driver. The system maintains separate collections for researcher profiles, scholarly works, and query partition tracking. Relationships between researchers and works are established through indexed ORCID identifiers, ensuring referential consistency and efficient lookup operations. The storage layer performs insert-only operations and relies on database indexing to prevent duplicate entries. Additionally, it maintains state information that enables the harvesting process to pause and resume without reprocessing previously handled data.
 
 ---
 
