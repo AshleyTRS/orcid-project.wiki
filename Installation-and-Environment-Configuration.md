@@ -153,7 +153,7 @@ To reset database collections and allow clean re-execution of the harvesting pip
 python -m scripts.reset_orcids
 ```
 
-***Execution must always be initiated from the project root directory.***
+**Execution must always be initiated from the project root directory.**
 
 ---
 
