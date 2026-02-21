@@ -1,25 +1,166 @@
-# Installation and Environment Configuration
+# Overview
 
-## Introduction
-
-This section describes the technical requirements and configuration steps necessary to deploy and execute the ORCID Institutional Data Harvesting System. The system is designed to be reproducible across environments and relies on explicit configuration through environment variables rather than hardcoded credentials.
+This section describes the technical requirements and configuration steps necessary to deploy and execute the ORCID Data Harvesting System. The system is designed to be reproducible across environments and relies on explicit configuration through environment variables rather than hardcoded credentials.
 
 The harvesting workflow depends on three external components: the Python runtime environment, the ORCID Public API, and a cloud-hosted MongoDB Atlas database. Proper configuration of these components is required prior to execution.
 
 ---
 
-## 2. System Requirements
+# System Requirements
 
 The system requires Python version 3.12 or later. Execution has been tested with Python 3.13. Because the system interacts with the ORCID Public API and a remote MongoDB Atlas instance, a stable internet connection is necessary.
 
-In addition, the user must obtain valid ORCID API credentials and create a MongoDB Atlas database instance prior to execution.
+In addition, the user must obtain valid [ORCID API credentials](https://info.orcid.org/documentation/integration-guide/registering-a-public-api-client/) and create a MongoDB Atlas database instance prior to execution.
 
 ---
 
-## 3. Repository Acquisition
+# Repository Acquisition
 
-The source code is hosted in a public version-controlled repository. To obtain a local copy of the project, clone the repository and navigate to the project root directory:
+The source code is hosted in a private version-controlled repository. To obtain a local copy of the project, clone the repository and navigate to the project root directory:
 
 ```bash
 git clone https://github.com/AshleyTRS/orcid-project.git
 cd orcid-project
+```
+
+All subsequent commands must be executed from the project root directory to ensure proper module resolution.
+
+---
+
+# Python Environment Configuration
+
+The system should be executed within an isolated Python virtual environment. The use of a virtual environment ensures dependency isolation, prevents version conflicts with system-wide packages, and enhances reproducibility across machines.
+
+On Windows systems, the virtual environment may be created and activated as follows:
+
+```bash
+python -m venv venv
+venv\Scripts\activate
+```
+
+On Linux or macOS systems, activation is performed using:
+
+```bash
+python -m venv venv
+source venv/bin/activate
+```
+
+Once the virtual environment is active, project dependencies must be installed using the provided requirements file:
+
+```bash
+pip install -r requirements.txt
+```
+
+This step installs all necessary third-party libraries required for API communication, database interaction, and environment variable management.
+
+---
+
+# ORCID API Configuration
+
+The system interacts exclusively with the ORCID Public API using machine-to-machine communication. Access to the API requires registration with ORCID and the acquisition of an access token via two-legged OAuth authorization.
+
+To obtain an access token, a user must create a free ORCID account and register an application in the (ORCID developer tools)[https://orcid.org/developer-tools]. Using the assigned client credentials (client ID and client secret), a token may be requested directly from the ORCID API. The system requires a /read-public scope token in order to retrieve researcher profiles and associated works. Below is an example Python script to obtain the public access token for the ORCID API. Note that you must create an `.env` file with your client credentials.
+
+```bash
+import requests
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+
+TOKEN_URL = "https://orcid.org/oauth/token"
+
+CLIENT_ID = os.getenv("CLIENT_ID")
+CLIENT_SECRET = os.getenv("CLIENT_SECRET")
+
+payload = {
+    "client_id": CLIENT_ID,
+    "client_secret": CLIENT_SECRET,
+    "grant_type": "client_credentials",
+    "scope": "/read-public"
+}
+
+headers = {
+    "Accept": "application/json"
+}
+
+response = requests.post(TOKEN_URL, data=payload, headers=headers)
+
+if response.status_code == 200:
+    token_data = response.json()
+    print("Access token obtained!")
+    print("Access token:", token_data["access_token"])
+    print("Expires in:", token_data["expires_in"])
+else:
+    print("Failed to obtain token")
+    print("Status code:", response.status_code)
+    print(response.text)
+
+```
+
+The ORCID Public API enforces usage constraints, including limits on requests per second, burst capacity, and daily read quotas per client identifier. The client layer of the system incorporates rate limiting logic to remain compliant with these constraints. However, the user remains responsible for monitoring usage quotas associated with their credentials.
+
+---
+
+# MongoDB Atlas Configuration
+
+All persistent data generated by the harvesting process is stored in MongoDB Atlas, a managed cloud database service. No application data is written to the local filesystem.
+
+Prior to execution, a MongoDB Atlas cluster must be created and configured. The user must define a database and configure network access rules to allow connections from the execution environment. Database credentials must be generated and stored securely.
+
+The use of a cloud-hosted database ensures that harvested data is environment-independent and accessible across execution sessions. This design choice also supports pause-and-resume functionality, as processing state is maintained in persistent storage.
+
+---
+
+# Environment Variables
+
+System configuration is managed through environment variables defined in a `.env` file located in the project root directory. This approach ensures that sensitive credentials are not embedded directly in the source code and allows for environment-specific configuration without modifying application logic.
+
+The `.env` file must contain the following variables:
+
+```bash
+ACCESS_TOKEN = <your-access-token>
+MONGO_CONN = <your-mongo-db-uri>
+DB_PASSWORD = <your-mongo-db-password>
+DB_NAME = <your-mongo-db-name>
+```
+
+The `ACCESS_TOKEN` variable stores the `ORCID API` token required for authenticated requests. The `MONGO_CONN` variable defines the MongoDB Atlas connection string. The `DB_PASSWORD` variable secures database authentication, and `DB_NAME` specifies the logical database in which collections will be created.
+
+Values may vary depending on the user’s MongoDB Atlas configuration and ORCID credentials.
+
+---
+
+# Execution Overview
+
+After environment configuration is complete, the system may be executed using the Python module interface. All executable workflows are located in the scripts directory.
+
+Researcher profile harvesting is initiated using:
+
+```bash
+python -m scripts.harvest_orcids
+```
+
+Scholarly work harvesting, which assumes that researcher profiles have already been stored, is executed using:
+
+```bash
+python -m scripts.harvest_works
+```
+
+To reset database collections and allow clean re-execution of the harvesting pipeline, the following command may be used:
+
+```bash
+python -m scripts.reset_orcids
+```
+
+***Execution must always be initiated from the project root directory.***
+
+---
+
+# Reproducibility Considerations
+
+The system has been designed to support reproducible execution across environments. Dependency isolation through virtual environments, configuration via environment variables, and cloud-based persistence collectively ensure that the harvesting workflow can be replicated without altering source code.
+
+Because processing state is stored in MongoDB Atlas, the system can be paused and resumed without reprocessing previously harvested data.
+
+This design supports long-running institutional data acquisition processes while maintaining operational stability.
