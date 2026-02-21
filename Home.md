@@ -96,8 +96,8 @@ The documentation emphasizes architectural clarity, explicit design decisions, a
 
 ## Navigation
  
-- Project Architecture  
-- Installation & Setup  
+- [Project Architecture](https://github.com/AshleyTRS/orcid-project/wiki/Project-Architecture)  
+- Installation & Environment Configuration  
 - Usage Guide  
 - Database Design  
 - Data Model  
