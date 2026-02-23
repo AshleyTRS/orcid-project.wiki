@@ -98,7 +98,7 @@ The documentation emphasizes architectural clarity, explicit design decisions, a
  
 - [Project Architecture](https://github.com/AshleyTRS/orcid-project/wiki/Project-Architecture)
 - [Installation and Environment Configuration](https://github.com/AshleyTRS/orcid-project/wiki/Installation-and-Environment-Configuration)
-- Usage Guide
+- [Usage Guide](https://github.com/AshleyTRS/orcid-project/wiki/Usage-Guide)
 - [Database Design](https://github.com/AshleyTRS/orcid-project/wiki/Database-Design)
 
 Each section of this Wiki provides progressively deeper technical detail regarding the system’s implementation and design decisions.
