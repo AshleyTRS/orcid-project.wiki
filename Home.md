@@ -88,7 +88,7 @@ This process ensures controlled data acquisition while maintaining traceability 
 
 ## Intended Audience
 
-This project is intended for academic evaluation, institutional research offices, and technical reviewers.  
+This project is intended for academic evaluation, institutional research offices, and technical reviewers.
 
 The documentation emphasizes architectural clarity, explicit design decisions, and reproducible execution in order to facilitate technical assessment.
 
@@ -96,11 +96,9 @@ The documentation emphasizes architectural clarity, explicit design decisions, a
 
 ## Navigation
  
-- [Project Architecture](https://github.com/AshleyTRS/orcid-project/wiki/Project-Architecture)  
-- [Installation and Environment Configuration](https://github.com/AshleyTRS/orcid-project/wiki/Installation-and-Environment-Configuration)  
-- Usage Guide  
-- [Database Design](https://github.com/AshleyTRS/orcid-project/wiki/Database-Design)  
-- Data Model  
-- Limitations & Future Work  
+- [Project Architecture](https://github.com/AshleyTRS/orcid-project/wiki/Project-Architecture)
+- [Installation and Environment Configuration](https://github.com/AshleyTRS/orcid-project/wiki/Installation-and-Environment-Configuration)
+- Usage Guide
+- [Database Design](https://github.com/AshleyTRS/orcid-project/wiki/Database-Design)
 
 Each section of this Wiki provides progressively deeper technical detail regarding the system’s implementation and design decisions.
