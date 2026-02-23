@@ -20,6 +20,35 @@ The system follows an insert-only persistence model. Existing documents are not 
 
 # Collections Overview
 
+```mermaid
+erDiagram
+
+    ORCIDS {
+        string orcid_id PK
+        string given_names
+        string family_names
+        date discovered_at
+        boolean harvested
+    }
+
+    WORKS {
+        string orcid_id FK
+        int put_code
+        string title
+        int publication_year
+        date harvested_at
+    }
+
+    PARTITIONS {
+        string base_query
+        string prefix
+        int depth
+        string status
+    }
+
+    ORCIDS ||--o{ WORKS : "has"
+```
+
 ## The `orcids` Collection
 
 The `orcids` collection stores researcher profiles retrieved from the ORCID expanded-search endpoint. Not all fields returned by the API are persisted; instead, a curated subset of relevant attributes is stored to reduce redundancy and control storage size.
