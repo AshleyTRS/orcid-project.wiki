@@ -208,36 +208,32 @@ Due to the 10,000-result cap per query at the ORCID-retrieval stage, alphabetica
 
 # Architectural Strengths
 
-- Modular and extensible design
+The system demonstrates a modular and extensible design in which responsibilities are clearly divided across independent components. Data acquisition, partition management, persistence, and orchestration are implemented as separate modules, reducing coupling and improving maintainability. This separation of concerns allows individual components to evolve without requiring structural changes to the entire system.
 
-- Clear separation of concerns
+The harvesting workflow is designed to be resumable. Processing state is persisted in the database, enabling safe interruption and continuation without loss of progress. This characteristic is particularly important for long-running data acquisition tasks and contributes to operational robustness.
 
-- Resume-capable harvesting
+API interactions are implemented with explicit rate-limit compliance. A controlled delay is enforced between requests to ensure adherence to ORCID API constraints. This prevents service disruption and promotes predictable runtime behavior.
 
-- Rate-limit compliant API interaction
-
-- Duplicate prevention via database indexing
+Data integrity is reinforced through database-level indexing strategies that prevent duplicate entries. Unique and compound indexes enforce consistency constraints directly within the persistence layer, reducing reliance on application-level validation and strengthening overall system reliability.
 
 ---
 
 # Known Limitations
 
-- No automatic retry logic on transient failures.
+The current implementation does not include automatic retry logic for transient API failures. While exceptions are caught and reported, failed requests are not retried with backoff strategies. This may result in incomplete harvesting under unstable network conditions.
 
-- No structured logging framework.
+The system does not implement a structured logging framework. Output is currently written to the console, which is sufficient for evaluation and controlled execution but may limit observability in production-scale deployments.
 
-- Insert-only persistence model.
+The persistence model follows an insert-oriented strategy. Documents are inserted and selectively updated, but more advanced synchronization patterns such as full document reconciliation or transactional multi-document updates are not implemented. While appropriate for the current scope, this approach may constrain future extensions that require stronger consistency guarantees.
 
-These limitations represent potential areas for future improvement.
+These limitations represent deliberate simplifications aligned with the project’s academic and evaluative objectives. They also identify clear opportunities for future enhancement.
 
 ---
 
 # Architectural Classification
 
-The system can be characterized as:
+From a structural perspective, the system can be characterized as a layered batch-processing architecture. Responsibilities are distributed across clearly defined layers, including data acquisition, partition control, processing orchestration, and persistence.
 
-- A layered batch-processing architecture
+It also qualifies as an API-driven data acquisition system, as its primary function is structured retrieval and normalization of external data under controlled rate constraints.
 
-- API-driven data acquisition system
-
-- Continuously resumable harvesting pipeline
+Finally, the system operates as a continuously resumable harvesting pipeline. Processing state is externally persisted, enabling deterministic continuation and supporting long-running institutional-scale data collection tasks.
