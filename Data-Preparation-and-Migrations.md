@@ -122,6 +122,8 @@ Before October 2026 the two sides were normalized differently, so names with acc
 
 All new links concern profiles with accented or hyphenated names, which confirms that the correction removed the bias against them without creating links elsewhere.
 
+Validated against contributor iDs supplied by ORCID (validation V2), the name rule assigned the correct iD in 99.6% of its links and recovered 77.2% of the contributors whose iD belongs to a stored profile (see [Testing and Verification](https://github.com/AshleyTRS/orcid-project/wiki/Testing-and-Verification#v2-contributor-linking-against-orcid-supplied-identifiers)).
+
 ## 6. `add_work_key`
 
 Clusters all works documents into works and stores the cluster's name as `work_key`. It also creates the indexes `work_key` and (`orcid_id`, `work_key`) on `works` and (`unique_works_count` descending, `orcid_id`) on `orcids`, and recomputes `orcids.unique_works_count`. Clusters span researchers, so keys are always computed over the whole collection. Only documents whose key or count changes are written. The status reports the number of documents, distinct works and duplicate documents. The clustering rules are explained in [Work Identity and Affiliation](https://github.com/AshleyTRS/orcid-project/wiki/Work-Identity-and-Affiliation#work-identity).

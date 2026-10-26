@@ -84,6 +84,18 @@ https://api.openalex.org/works?filter=doi:<doi-1>|<doi-2>|...
 
 Scripts may run independently. However, each assumes that the previous stages have stored their data: `harvest_works.py` needs stored profiles, enrichment needs stored works, and the web application needs the fields written by the migrations.
 
+## Stages and Phases
+
+This wiki and the repository documentation organize the pipeline by the five commands an operator runs (stages). The research article on the project organizes the same pipeline by method into six phases, splitting the migrations by purpose and treating the web application as the phase that computes indicators. The commands and their order are identical:
+
+| Stage (wiki) | Command | Phase (article) |
+| --- | --- | --- |
+| 1. Profile discovery | `python -m scripts.harvest_orcids` | 1. Profile discovery |
+| 2. Works harvesting | `python -m scripts.harvest_works` | 2. Works harvesting |
+| 3. Enrichment | `python -m scripts.enrich_data_openalex` | 3. Enrichment |
+| 4. Data preparation | `python -m src.data_migration.run_all` | 4. Integration (migrations 1 to 5 and 8) and 5. Entity resolution and validation (migrations 6 and 7, validation scripts) |
+| 5. Web application | `python run.py` | 6. Indicators and network |
+
 ---
 
 # Technical Component Architecture
@@ -207,11 +219,12 @@ The `src/data_migration` package contains ten migration functions, executed in a
 
 ### Shared Definitions
 
-Three modules hold rules that several layers must apply identically:
+Four modules are shared definitions that several layers must apply identically:
 
 - `src/works/work_key.py` defines when two records describe the same publication.
 - `src/orcid/affiliation.py` defines which researchers and works belong to UAEH.
 - `src/works/names.py` defines how person names are normalized for comparison.
+- `src/db/MongoConnection.py` defines the database connection and the names of the five collections.
 
 The harvester, the migrations, the analytics and the web application all import these modules, so a record is identified, flagged and counted identically at harvest time, during migration, and at query time. The rules are explained in [Work Identity and Affiliation](https://github.com/AshleyTRS/orcid-project/wiki/Work-Identity-and-Affiliation).
 
@@ -326,7 +339,7 @@ Data integrity is reinforced through database-level indexing strategies that pre
 
 Counting is consistent across the system. Because work identity and affiliation are defined once and stored, the search page, the author profile, the works list, the network and the reports report the same figures for the same researcher.
 
-The data preparation stage is covered by 138 unit tests that run without a database in under one second.
+The data preparation stage is covered by 138 unit tests that run without a database in under one second, and the matching rules are validated against independent identifiers (see [Testing and Verification](https://github.com/AshleyTRS/orcid-project/wiki/Testing-and-Verification#validation-of-the-matching-rules)).
 
 ---
 

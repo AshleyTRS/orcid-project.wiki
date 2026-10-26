@@ -34,8 +34,8 @@ The function `assign_work_keys()` clusters the whole collection with a union-fin
 flowchart TD
     A["All works documents"] --> B["1. Shared self identifier<br/>DOI, EID, WoS UID, PMID, PMC,<br/>arXiv, handle, URN, DNB, Lens, bibcode"]
     B --> C["2. Same orcid_group<br/>and equal or similar titles"]
-    C --> D["3. Same normalized title<br/>and years at most 1 apart"]
-    D --> E["4. One researcher's titles<br/>within a few character edits,<br/>same numbers and Roman numerals"]
+    C --> D["3. Same normalized title<br/>and years at most 1 apart<br/>or one year unknown"]
+    D --> E["4. One researcher's titles<br/>within max(2, n/30) character edits,<br/>same numbers and Roman numerals"]
     E --> F{"Cluster has a DOI?"}
     F -- yes --> G["doi:&lt;smallest DOI&gt;"]
     F -- no --> H{"Any title?"}
@@ -48,9 +48,9 @@ flowchart TD
 
 2. **ORCID groups.** ORCID groups an author's entries that share any self identifier. Authors frequently mark a journal ISSN, a book ISBN or a placeholder URL as `self`, so a group links two records only when their titles are equal, or at least 80 percent similar with compatible years.
 
-3. **Titles.** Titles are normalized by removing markup, decoding HTML entities, removing diacritics, case-folding and replacing punctuation with spaces. Inline tags such as `<inf>` are removed without a space, because they occur inside words (`AgSbS<inf>2</inf>`). Titles of 40 or more characters link across researchers; shorter titles link only within one researcher's record, so generic titles such as "Editorial" are never merged across researchers.
+3. **Titles.** Two records with the same normalized title link when their publication years are at most one year apart, or when either year is unknown. Titles are normalized by removing markup, decoding HTML entities, removing diacritics, case-folding and replacing punctuation with spaces. Inline tags such as `<inf>` are removed without a space, because they occur inside words (`AgSbS<inf>2</inf>`). Titles of 40 or more characters link across researchers; shorter titles link only within one researcher's record, so generic titles such as "Editorial" are never merged across researchers.
 
-4. **Typing errors.** Within one researcher's record, titles of at least 20 characters that differ by a few character edits link, provided their numbers and Roman numerals are identical ("vol ii" and "vol iii" remain distinct).
+4. **Typing errors.** Within one researcher's record, titles of at least 20 characters link when they differ by at most max(2, ⌊n/30⌋) character edits, where n is the title length, provided their numbers and Roman numerals are identical ("vol ii" and "vol iii" remain distinct). A 90-character title therefore tolerates three edits.
 
 Title links never join two clusters that both carry DOIs, because different DOIs with one title are mostly a preprint and its article, separately published translations, or errata. Normalization is performed in Python rather than in the database, because MongoDB's `$toLower` folds only ASCII characters and could not merge `POLÍTICA` and `política`.
 
@@ -74,6 +74,8 @@ Aggregations that count works insert the stages returned by `unique_works_stages
 ## Results
 
 The 34,662 records formed 21,374 distinct works: 13,370 named by DOI and 8,004 by title. The researcher previously displayed with 202 publications is displayed with 101, which counts both their own records and the works on which they are a linked contributor. The publication with DOI `10.1016/j.hydromet.2020.105456`, held as four records on two researchers' profiles, forms one work.
+
+The title rules were validated against DOIs (validation V1): with every identifier removed, they reproduced the DOI clusters with a pairwise precision of 96.0% and a recall of 94.5%. The procedure and full results are given in [Testing and Verification](https://github.com/AshleyTRS/orcid-project/wiki/Testing-and-Verification#v1-work-identity-against-dois).
 
 ## Maintenance
 
@@ -134,11 +136,13 @@ The seed query now places every spelling inside `affiliation-org-name:(...)`. Th
 | Records with `uaeh_work` | 29,948 of 34,662 |
 | Distinct UAEH works | 17,701 of 21,374 |
 
+The flag was cross-checked against the institution that OpenAlex records on each publication. OpenAlex places 85.1% of the matched UAEH researchers at UAEH on at least one of their works, and 80.2% of their authorships with a stated institution name UAEH (see [Testing and Verification](https://github.com/AshleyTRS/orcid-project/wiki/Testing-and-Verification#openalex-cross-check-of-the-affiliation-flag)).
+
 ---
 
 # Known Limitations
 
-- Title matching requires equal normalized titles, or titles of one researcher that differ by a few characters. Records of one work whose titles differ in wording remain separate.
+- Title matching requires equal normalized titles, or titles of one researcher that differ by a few characters. Records of one work whose titles differ in wording remain separate; validation V1 found 9.1% of the works with several records split by the title rules.
 - Records of one work occasionally disagree on the year. Year-based counts assign such a work to the latest of its years within the requested range, so the count of a year can vary slightly with the range requested.
 - Versions of a work with distinct DOIs (for example, a preprint and the published article) are counted as distinct works.
 - Affiliation is taken from the researcher's ORCID profile at harvest time, not from the affiliation stated on each publication, and does not record changes over time. A researcher who left UAEH and removed it from their profile is not counted.

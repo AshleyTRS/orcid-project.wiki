@@ -1,6 +1,6 @@
 # Overview
 
-The system is verified in three ways: an automated unit test suite for the data preparation logic, browser verification of the web pages during development, and checks of the data itself after each migration. This page describes each of them and how to run the unit tests.
+The system is verified at two levels. Consistency checks show that the rules are applied as written: an automated unit test suite for the data preparation logic, browser verification of the web pages during development, and checks of the data itself after each migration. Validation checks show whether the rules are correct, by comparing their output with independent evidence: DOIs for work identity, ORCID-supplied identifiers for contributor linking, and OpenAlex authorships for the affiliation flag. This page describes each of them and how to run them.
 
 ---
 
@@ -135,6 +135,107 @@ The work identity and affiliation migrations were verified against the productio
 
 Changes with a large effect were applied only after a complete backup, and their effect was measured before and after (see the contributor linking figures in [Data Preparation and Migrations](https://github.com/AshleyTRS/orcid-project/wiki/Data-Preparation-and-Migrations#5-link_contributors)).
 
+These checks show that the rules are applied consistently. They do not show that the rules are correct, which is the purpose of the validation checks below.
+
+---
+
+# Validation of the Matching Rules
+
+Two automatic checks compare the matching rules with an independent identifier, using the measures of Xu et al. (2020): pairwise precision and recall, **lumping** (the share of produced clusters that mix two or more reference works) and **splitting** (the share of reference works with several records that the rules divide). Both are computed by one read-only script:
+
+```bash
+python -m scripts.validate_matching
+```
+
+The script writes its results to `reports/validation.json`. V2 reads the backup of 19 March 2026 (`backups/orcid_discovery_backup_pymongo_20260319_190413/works.json`); another backup can be given with `--backup`. The figures below were computed on 25 October 2026.
+
+```mermaid
+flowchart TD
+    subgraph V1["V1: work identity"]
+        A1["Records with exactly one self DOI<br/>25,057 records"] --> A2["Reference: one work per DOI<br/>13,386 works"]
+        A1 --> A3["Remove every identifier<br/>and the ORCID group"]
+        A3 --> A4["Cluster with the title rules alone"]
+        A2 & A4 --> A5["Pairwise precision and recall,<br/>lumping, splitting"]
+    end
+    subgraph V2["V2: contributor linking"]
+        B1["Backup of 19 March 2026<br/>(before the first migration)"] --> B2["13,572 contributor iDs,<br/>all supplied by ORCID"]
+        B2 --> B3["Hide each iD and apply<br/>the name rule"]
+        B3 --> B4["Compare predicted and hidden iD:<br/>precision, recall"]
+    end
+```
+
+## V1: Work Identity Against DOIs
+
+The 25,057 records with exactly one self DOI were selected, and their DOIs defined 13,386 reference works. Every identifier and the ORCID group were then removed from these records, because ORCID groups are derived from identifiers, and the stripped records were clustered with the title rules alone. The result estimates how accurately the title rules cluster the 9,553 records without a DOI, under the assumption that their titles are of similar quality.
+
+| Measure | Value |
+| --- | --- |
+| Records with one self DOI / reference works | 25,057 / 13,386 |
+| Clusters produced by the title rules | 13,841 |
+| Pairs sharing a DOI / pairs joined by the rules / correct pairs | 24,079 / 23,691 / 22,754 |
+| Pairwise precision / recall / F1 | 96.0% / 94.5% / 95.3% |
+| Lumping: clusters mixing two or more DOIs | 162 of 13,841 (1.2%) |
+| Splitting: reference works divided by the rules | 541 of 5,918 (9.1%) |
+
+The reference is slightly strict. With identifiers removed, the guard that prevents a title link between two DOI-bearing works cannot act, and two records of one publication with different DOIs count as an error.
+
+## V2: Contributor Linking Against ORCID-Supplied Identifiers
+
+The backup of 19 March 2026 was made before the first migration ran, so every contributor iD in it came from ORCID itself and can serve as labeled data (Kim & Owen-Smith, 2021). Each iD was hidden, the name rule was applied with the current index of 5,326 unambiguous names, and the predicted iD was compared with the hidden one. Precision is the share of correct predictions; recall is measured over the contributors whose iD belongs to a stored profile, since only those can be linked.
+
+| Measure | All entries | Excluding the record owner |
+| --- | --- | --- |
+| Contributor entries with an ORCID-supplied iD | 13,572 | 8,483 |
+| Whose iD belongs to a stored profile | 8,282 | 3,193 |
+| Linked by the name rule | 6,423 | 2,254 |
+| Correct / incorrect | 6,395 / 28 | 2,227 / 27 |
+| Precision | 99.6% | 98.8% |
+| Recall over stored profiles | 77.2% | 69.8% |
+
+A further 120 entries carried one of the 30 ambiguous names and were left unlinked by design. The recall reflects the rule's exclusion of names credited by initials or in a different order.
+
+## Linked Authors per Work
+
+The same script reports the number of linked ORCID authors per UAEH work of 2020 to 2026. The median work has 1 linked author, the 99th percentile 8 and the maximum 231. The 18 works with more than 10 linked authors produce 59.4% of all author-pair incidences, and the single work with 231 authors produces 51.1%, which is why collaboration indicators are also reported for works with at most 10 linked authors.
+
+---
+
+# OpenAlex Cross-Check of the Affiliation Flag
+
+The affiliation flag rests on the institutions of the ORCID profile. It was checked against the institution that OpenAlex records on each publication:
+
+```bash
+python -m scripts.crosscheck_affiliation fetch     # request authorships, resumable
+python -m scripts.crosscheck_affiliation analyze   # compute agreement offline
+```
+
+Authorships are not stored in the project database, so `fetch` requests them anew: the UAEH works of 2020 to 2026 with a DOI (7,174 works) were requested in 72 filtered requests of up to 100 DOIs, keeping only the DOI and the authorships. Responses are cached in `reports/crosscheck_affiliation/`. For each work, the authorship of each UAEH researcher is located by ORCID iD, not by name, and agrees with the flag when its institutions include UAEH, identified by its OpenAlex identifier (`I104854061`) and not by the name text. The check was run on 25 October 2026.
+
+```mermaid
+flowchart TD
+    A["UAEH works 2020 to 2026 with a DOI<br/>7,174"] --> B{"Found in OpenAlex?"}
+    B -- "no: 201" --> X1["Not compared"]
+    B -- "yes: 6,973" --> C["Pairs of a UAEH researcher and a work<br/>12,804"]
+    C --> D{"Researcher's ORCID iD<br/>in the authorships?"}
+    D -- "no: 540" --> X2["Not compared"]
+    D -- "yes: 12,264" --> E{"Institutions of<br/>that authorship"}
+    E -- "include UAEH: 9,075" --> F1["Agrees"]
+    E -- "other only: 2,243" --> F2["Disagrees"]
+    E -- "none: 946" --> X3["Not compared"]
+```
+
+| Measure | Value |
+| --- | --- |
+| Works with a DOI / found in OpenAlex | 7,174 / 6,973 (97.2%) |
+| Works with at least one authorship at UAEH | 4,617 of 6,973 (66.2%) |
+| Pairs of a UAEH researcher and a work | 12,804 |
+| Pairs whose researcher appears in the OpenAlex authorships | 12,264 (95.8%) |
+| Authorship at UAEH / other institutions only / no institution | 9,075 / 2,243 / 946 |
+| Agreement among pairs with an institution | 9,075 of 11,318 (80.2%) |
+| Matched researchers with an institution, placed at UAEH on at least one work | 1,522 of 1,789 (85.1%) |
+
+The two sources measure different things. ORCID gives the affiliations a researcher listed at harvest time, whereas OpenAlex gives the affiliation printed on each publication, so a researcher who published elsewhere before joining UAEH, or a student who published with another institution, disagrees without being wrongly flagged. OpenAlex's own parsing of affiliation strings is a further source of disagreement. The flag therefore agrees with publication-level evidence for most researchers, although it cannot replace that evidence. The flag was not checked manually.
+
 ---
 
 # Troubleshooting
@@ -153,3 +254,5 @@ Changes with a large effect were applied only after a complete backup, and their
 - The harvesting, enrichment, analytics and Flask layers have no automated tests. The manual scripts in `tests/` connect to the live database or ORCID API and print their results, but contain no assertions.
 - Aggregation pipelines are not evaluated by the in-memory stand-ins. Covering them requires integration tests against a MongoDB instance.
 - The browser verification scripts are not part of the repository and are not repeatable automatically.
+- The validation checks need data that the repository does not contain: V2 needs a backup taken before the first migration, and the cross-check needs network access to OpenAlex. Their results describe the data of 25 October 2026 and change if the data are harvested again.
+- The affiliation flag has no manual validation; the OpenAlex cross-check covers only works with a DOI.

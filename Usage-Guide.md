@@ -206,6 +206,8 @@ See [Web Application and API](https://github.com/AshleyTRS/orcid-project/wiki/We
 | `python scripts/analyze_publications.py` | Prints publication statistics and writes them to `reports/publication_analysis.json` |
 | `python scripts/db_dumps/dump_database.py` | Creates a `mongodump` backup in `backups/` (requires the MongoDB Database Tools) |
 | `python scripts/db_dumps/dump_database_pymongo.py` | Creates a JSON backup of every collection in `backups/` |
+| `python -m scripts.validate_matching` | Validates work identity against DOIs (V1) and contributor linking against ORCID-supplied iDs (V2); writes `reports/validation.json` |
+| `python -m scripts.crosscheck_affiliation fetch` then `analyze` | Cross-checks the UAEH affiliation flag against OpenAlex authorships; caches responses and results in `reports/crosscheck_affiliation/` |
 | `python -m scripts.reset_orcids` | Marks all profiles as not harvested so that the works harvest retrieves their works again |
 | `python scripts/coauthorship_api.py` | Earlier standalone network server, superseded by `run.py` |
 
