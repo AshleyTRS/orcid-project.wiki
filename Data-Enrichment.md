@@ -114,7 +114,7 @@ The subject filter of the search page and the network page uses the `field` leve
 
 # Results
 
-On 17 October 2026 the queue held 13,473 distinct DOIs: 12,632 were enriched, 838 had failed, and 3 were pending. 19,878 work records (57.3 percent) carried OpenAlex topics after the migrations. The lower share of works compared with DOIs reflects the works without a DOI and the DOIs that OpenAlex did not return.
+On 17 October 2026 the queue held 13,473 distinct DOIs: 12,632 were enriched, 838 had failed, and 3 were pending. 19,878 work records (57.3 percent) carried OpenAlex topics after the migrations. The gap has three causes: the 9,553 records without a DOI, the DOIs that OpenAlex did not return, and 3,904 records (2,769 works) whose metadata was retrieved but not copied, because their stored DOI is not normalized (see Known Limitations).
 
 ---
 
@@ -126,6 +126,7 @@ The `source` field in both collections allows further metadata sources to be add
 
 # Known Limitations
 
+- The DOIs in `works_metadata` are normalized (prefix removed, trimmed, lower-cased), but the `merge_metadata` and `merge_open_access` migrations look them up with the work's `doi` exactly as stored. On 25 October 2026, 4,229 records stored their DOI with leading spaces, a `https://doi.org/` prefix or upper-case letters, and 3,904 of them (2,769 distinct works) therefore received no topics, keywords or open-access status although OpenAlex had returned their metadata.
 - Failed tasks are not retried automatically. Retrying them requires setting their status back to `pending`.
 - Tasks left in the `processing` state by an interrupted run are not resumed.
 - `populate_from_works` takes the first DOI of a work's external identifiers without checking its relationship, so a book chapter can be queued with the DOI of the containing book. The `migrate_doi` migration later stores only the work's own DOI, so such metadata is not copied into the chapter.
